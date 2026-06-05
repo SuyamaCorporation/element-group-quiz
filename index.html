@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>元素周期表 族・周期当て</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+<main class="max-w-4xl mx-auto p-4">
+  <h1 class="text-2xl font-bold mb-2">元素周期表 族・周期当て</h1>
+  <p class="text-sm text-slate-600 mb-4">主要50元素から3段階クイズ（族番号 / 周期 / 分類）。電子配置の補助表示あり。</p>
+
+  <section class="bg-white rounded shadow p-4 mb-4">
+    <div class="flex flex-wrap gap-2 items-center mb-3">
+      <button id="start" class="bg-blue-600 text-white px-3 py-1 rounded text-sm">スタート</button>
+      <span id="progress" class="text-sm text-slate-600 ml-auto"></span>
+    </div>
+
+    <div id="quiz" class="hidden">
+      <div class="bg-slate-100 rounded p-4 text-center mb-3">
+        <div id="symbol" class="text-6xl font-bold text-blue-700"></div>
+        <div id="name" class="text-base text-slate-600 mt-1"></div>
+        <div id="atomicNum" class="text-xs text-slate-500"></div>
+      </div>
+
+      <div class="mb-3">
+        <button id="showConfig" class="text-xs underline text-blue-600">電子配置を見る</button>
+        <span id="config" class="text-xs ml-2 font-mono"></span>
+      </div>
+
+      <div id="stage1" class="mb-3">
+        <h3 class="text-sm font-semibold mb-1">(1) 族番号は?</h3>
+        <div id="choices1" class="grid grid-cols-3 gap-2"></div>
+      </div>
+      <div id="stage2" class="mb-3 hidden">
+        <h3 class="text-sm font-semibold mb-1">(2) 周期は?</h3>
+        <div id="choices2" class="grid grid-cols-3 gap-2"></div>
+      </div>
+      <div id="stage3" class="mb-3 hidden">
+        <h3 class="text-sm font-semibold mb-1">(3) 分類は?</h3>
+        <div id="choices3" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <p id="feedback" class="text-sm h-6 text-center font-semibold"></p>
+      <button id="next" class="hidden bg-emerald-600 text-white px-3 py-1 rounded text-sm w-full">次へ</button>
+    </div>
+
+    <div id="result" class="hidden">
+      <h2 class="text-lg font-bold mb-2">結果</h2>
+      <p id="score" class="text-base mb-2"></p>
+      <button id="retry" class="bg-emerald-600 text-white px-3 py-1 rounded text-sm">もう一度</button>
+    </div>
+  </section>
+
+  <section class="bg-white rounded shadow p-4 text-sm">
+    <h2 class="font-bold mb-2">履歴（直近30問）</h2>
+    <div id="history" class="text-xs text-slate-600"></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const KEY = 'app-factory-element-group-quiz-v1';
+
+// 主要50元素データ
+const ELEMENTS = [
+  {sym:'H', name:'水素', z:1, group:1, period:1, cls:'非金属', config:'1s¹'},
+  {sym:'He', name:'ヘリウム', z:2, group:18, period:1, cls:'希ガス', config:'1s²'},
+  {sym:'Li', name:'リチウム', z:3, group:1, period:2, cls:'アルカリ金属', config:'[He]2s¹'},
+  {sym:'Be', name:'ベリリウム', z:4, group:2, period:2, cls:'アルカリ土類', config:'[He]2s²'},
+  {sym:'B', name:'ホウ素', z:5, group:13, period:2, cls:'半金属', config:'[He]2s²2p¹'},
+  {sym:'C', name:'炭素', z:6, group:14, period:2, cls:'非金属', config:'[He]2s²2p²'},
+  {sym:'N', name:'窒素', z:7, group:15, period:2, cls:'非金属', config:'[He]2s²2p³'},
+  {sym:'O', name:'酸素', z:8, group:16, period:2, cls:'非金属', config:'[He]2s²2p⁴'},
+  {sym:'F', name:'フッ素', z:9, group:17, period:2, cls:'ハロゲン', config:'[He]2s²2p⁵'},
+  {sym:'Ne', name:'ネオン', z:10, group:18, period:2, cls:'希ガス', config:'[He]2s²2p⁶'},
+  {sym:'Na', name:'ナトリウム', z:11, group:1, period:3, cls:'アルカリ金属', config:'[Ne]3s¹'},
+  {sym:'Mg', name:'マグネシウム', z:12, group:2, period:3, cls:'アルカリ土類', config:'[Ne]3s²'},
+  {sym:'Al', name:'アルミニウム', z:13, group:13, period:3, cls:'卑金属', config:'[Ne]3s²3p¹'},
+  {sym:'Si', name:'ケイ素', z:14, group:14, period:3, cls:'半金属', config:'[Ne]3s²3p²'},
+  {sym:'P', name:'リン', z:15, group:15, period:3, cls:'非金属', config:'[Ne]3s²3p³'},
+  {sym:'S', name:'硫黄', z:16, group:16, period:3, cls:'非金属', config:'[Ne]3s²3p⁴'},
+  {sym:'Cl', name:'塩素', z:17, group:17, period:3, cls:'ハロゲン', config:'[Ne]3s²3p⁵'},
+  {sym:'Ar', name:'アルゴン', z:18, group:18, period:3, cls:'希ガス', config:'[Ne]3s²3p⁶'},
+  {sym:'K', name:'カリウム', z:19, group:1, period:4, cls:'アルカリ金属', config:'[Ar]4s¹'},
+  {sym:'Ca', name:'カルシウム', z:20, group:2, period:4, cls:'アルカリ土類', config:'[Ar]4s²'},
+  {sym:'Sc', name:'スカンジウム', z:21, group:3, period:4, cls:'遷移金属', config:'[Ar]3d¹4s²'},
+  {sym:'Ti', name:'チタン', z:22, group:4, period:4, cls:'遷移金属', config:'[Ar]3d²4s²'},
+  {sym:'V', name:'バナジウム', z:23, group:5, period:4, cls:'遷移金属', config:'[Ar]3d³4s²'},
+  {sym:'Cr', name:'クロム', z:24, group:6, period:4, cls:'遷移金属', config:'[Ar]3d⁵4s¹'},
+  {sym:'Mn', name:'マンガン', z:25, group:7, period:4, cls:'遷移金属', config:'[Ar]3d⁵4s²'},
+  {sym:'Fe', name:'鉄', z:26, group:8, period:4, cls:'遷移金属', config:'[Ar]3d⁶4s²'},
+  {sym:'Co', name:'コバルト', z:27, group:9, period:4, cls:'遷移金属', config:'[Ar]3d⁷4s²'},
+  {sym:'Ni', name:'ニッケル', z:28, group:10, period:4, cls:'遷移金属', config:'[Ar]3d⁸4s²'},
+  {sym:'Cu', name:'銅', z:29, group:11, period:4, cls:'遷移金属', config:'[Ar]3d¹⁰4s¹'},
+  {sym:'Zn', name:'亜鉛', z:30, group:12, period:4, cls:'遷移金属', config:'[Ar]3d¹⁰4s²'},
+  {sym:'Ga', name:'ガリウム', z:31, group:13, period:4, cls:'卑金属', config:'[Ar]3d¹⁰4s²4p¹'},
+  {sym:'Ge', name:'ゲルマニウム', z:32, group:14, period:4, cls:'半金属', config:'[Ar]3d¹⁰4s²4p²'},
+  {sym:'As', name:'ヒ素', z:33, group:15, period:4, cls:'半金属', config:'[Ar]3d¹⁰4s²4p³'},
+  {sym:'Se', name:'セレン', z:34, group:16, period:4, cls:'非金属', config:'[Ar]3d¹⁰4s²4p⁴'},
+  {sym:'Br', name:'臭素', z:35, group:17, period:4, cls:'ハロゲン', config:'[Ar]3d¹⁰4s²4p⁵'},
+  {sym:'Kr', name:'クリプトン', z:36, group:18, period:4, cls:'希ガス', config:'[Ar]3d¹⁰4s²4p⁶'},
+  {sym:'Rb', name:'ルビジウム', z:37, group:1, period:5, cls:'アルカリ金属', config:'[Kr]5s¹'},
+  {sym:'Sr', name:'ストロンチウム', z:38, group:2, period:5, cls:'アルカリ土類', config:'[Kr]5s²'},
+  {sym:'Ag', name:'銀', z:47, group:11, period:5, cls:'遷移金属', config:'[Kr]4d¹⁰5s¹'},
+  {sym:'Cd', name:'カドミウム', z:48, group:12, period:5, cls:'遷移金属', config:'[Kr]4d¹⁰5s²'},
+  {sym:'Sn', name:'スズ', z:50, group:14, period:5, cls:'卑金属', config:'[Kr]4d¹⁰5s²5p²'},
+  {sym:'I', name:'ヨウ素', z:53, group:17, period:5, cls:'ハロゲン', config:'[Kr]4d¹⁰5s²5p⁵'},
+  {sym:'Xe', name:'キセノン', z:54, group:18, period:5, cls:'希ガス', config:'[Kr]4d¹⁰5s²5p⁶'},
+  {sym:'Cs', name:'セシウム', z:55, group:1, period:6, cls:'アルカリ金属', config:'[Xe]6s¹'},
+  {sym:'Ba', name:'バリウム', z:56, group:2, period:6, cls:'アルカリ土類', config:'[Xe]6s²'},
+  {sym:'W', name:'タングステン', z:74, group:6, period:6, cls:'遷移金属', config:'[Xe]4f¹⁴5d⁴6s²'},
+  {sym:'Pt', name:'白金', z:78, group:10, period:6, cls:'遷移金属', config:'[Xe]4f¹⁴5d⁹6s¹'},
+  {sym:'Au', name:'金', z:79, group:11, period:6, cls:'遷移金属', config:'[Xe]4f¹⁴5d¹⁰6s¹'},
+  {sym:'Hg', name:'水銀', z:80, group:12, period:6, cls:'遷移金属', config:'[Xe]4f¹⁴5d¹⁰6s²'},
+  {sym:'Pb', name:'鉛', z:82, group:14, period:6, cls:'卑金属', config:'[Xe]4f¹⁴5d¹⁰6s²6p²'},
+  {sym:'Rn', name:'ラドン', z:86, group:18, period:6, cls:'希ガス', config:'[Xe]4f¹⁴5d¹⁰6s²6p⁶'}
+];
+const CLASSES = ['アルカリ金属','アルカリ土類','遷移金属','卑金属','半金属','非金属','ハロゲン','希ガス'];
+
+const $ = id=>document.getElementById(id);
+let state=null;
+
+function loadStats(){
+  try { return JSON.parse(localStorage.getItem(KEY)) || {history:[]}; } catch(e){ return {history:[]}; }
+}
+function saveStats(s){ localStorage.setItem(KEY, JSON.stringify(s)); }
+
+function shuffle(a){ const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; }
+
+function startQuiz(){
+  state = {questions: shuffle(ELEMENTS).slice(0,15), idx:0, scoreA:0, scoreB:0, scoreC:0, results:[]};
+  $('quiz').classList.remove('hidden');
+  $('result').classList.add('hidden');
+  renderQuestion();
+}
+
+function renderChoices(containerId, options, correct, onChoose){
+  const cont = $(containerId);
+  cont.innerHTML='';
+  options.forEach(opt=>{
+    const btn = document.createElement('button');
+    btn.className = 'border rounded p-2 hover:bg-slate-100 text-sm';
+    btn.textContent = opt;
+    btn.addEventListener('click', ()=>{
+      const ok = (opt===correct);
+      cont.querySelectorAll('button').forEach(b=>{
+        b.disabled=true;
+        if (b.textContent===String(correct)) b.classList.add('bg-emerald-500','text-white');
+        else if (b===btn && !ok) b.classList.add('bg-red-500','text-white');
+      });
+      onChoose(ok);
+    });
+    cont.appendChild(btn);
+  });
+}
+
+function renderQuestion(){
+  const q = state.questions[state.idx];
+  $('progress').textContent = `${state.idx+1} / ${state.questions.length}`;
+  $('symbol').textContent = q.sym;
+  $('name').textContent = q.name;
+  $('atomicNum').textContent = `原子番号 ${q.z}`;
+  $('config').textContent = '';
+  $('feedback').textContent = '';
+  $('stage1').classList.remove('hidden');
+  $('stage2').classList.add('hidden');
+  $('stage3').classList.add('hidden');
+  $('next').classList.add('hidden');
+  state.stage = 1;
+  // 族選択肢: 正答 + 2近傍
+  const gOpts = shuffle(uniqueInts(q.group, [1,2,13,14,15,16,17,18,3,11], 3));
+  renderChoices('choices1', gOpts, q.group, ok=>{
+    if (ok) state.scoreA++;
+    $('stage2').classList.remove('hidden');
+    const pOpts = shuffle(uniqueInts(q.period, [1,2,3,4,5,6,7], 3));
+    renderChoices('choices2', pOpts, q.period, ok2=>{
+      if (ok2) state.scoreB++;
+      $('stage3').classList.remove('hidden');
+      const cOpts = shuffle(unique(q.cls, CLASSES, 3));
+      renderChoices('choices3', cOpts, q.cls, ok3=>{
+        if (ok3) state.scoreC++;
+        const total = (ok?1:0)+(ok2?1:0)+(ok3?1:0);
+        $('feedback').textContent = `${q.sym}: 族${q.group}・周期${q.period}・${q.cls} (今問 ${total}/3 正答)`;
+        $('feedback').className = 'text-sm h-6 text-center font-semibold ' + (total===3?'text-emerald-700':total===0?'text-red-700':'text-amber-700');
+        $('next').classList.remove('hidden');
+        state.results.push({sym:q.sym, total});
+      });
+    });
+  });
+}
+
+function unique(correct, pool, count){
+  const set = new Set([correct]);
+  const filtered = pool.filter(x=>x!==correct);
+  shuffle(filtered).forEach(x=>{ if (set.size<count+1) set.add(x); });
+  return Array.from(set);
+}
+function uniqueInts(correct, pool, count){ return unique(correct, pool, count); }
+
+$('start').addEventListener('click', startQuiz);
+$('next').addEventListener('click', ()=>{
+  state.idx++;
+  if (state.idx >= state.questions.length) finish();
+  else renderQuestion();
+});
+$('showConfig').addEventListener('click', ()=>{
+  const q = state.questions[state.idx];
+  $('config').textContent = q.config;
+});
+$('retry').addEventListener('click', startQuiz);
+
+function finish(){
+  $('quiz').classList.add('hidden');
+  $('result').classList.remove('hidden');
+  const n = state.questions.length;
+  $('score').innerHTML = `族: ${state.scoreA}/${n}<br>周期: ${state.scoreB}/${n}<br>分類: ${state.scoreC}/${n}<br>合計: ${state.scoreA+state.scoreB+state.scoreC}/${n*3}`;
+  const stats = loadStats();
+  state.results.forEach(r=>stats.history.unshift(r));
+  stats.history = stats.history.slice(0,30);
+  saveStats(stats);
+  renderHistory();
+}
+
+function renderHistory(){
+  const stats = loadStats();
+  if (!stats.history.length) { $('history').textContent = 'まだ履歴なし'; return; }
+  $('history').textContent = stats.history.map(r=>`${r.sym}:${r.total}/3`).join(' / ');
+}
+
+renderHistory();
+</script>
+</body>
+</html>
